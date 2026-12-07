@@ -228,6 +228,29 @@ def tap_fab(step=None):
     tap_xy(cand["x"], cand["y"])
 
 
+def fields():
+    return sorted([n for n in dump() if "EditText" in (n.get("cls") or "")], key=lambda n: n["y"])
+
+
+def dismiss_ime():
+    if "mInputShown=true" in adb("shell", "dumpsys", "input_method"):
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(0.8)
+
+
+def type_field(i, value, step=None):
+    """Type into the i-th text field on screen, by position rather than by label: Compose puts the
+    label inside the field, so label matching picks the wrong box."""
+    fs = fields()
+    if len(fs) <= i:
+        fail("[%s] wanted text field %d, the screen has %d. Screen had: %s"
+             % (step or "type", i, len(fs), texts()[:30]))
+    tap_xy(fs[i]["x"], fs[i]["y"])
+    adb("shell", "input", "text", value.replace(" ", "%s"))
+    time.sleep(0.8)
+    dismiss_ime()
+
+
 def enter_digits(pin):
     for dg in pin:
         tap_text(dg, timeout=15, step="keypad " + dg)
@@ -267,13 +290,15 @@ tap_scroll("قاعدة البيانات", step="personnel")
 check("6 the personnel screen opened", "بحث بالاسم أو الرقم أو القسم")
 tap_fab(step="add person")
 check("7 the new-person form opened", "الاسم الكامل *")
-type_into("الاسم الكامل *", "Ahmed Mohamed Ali", step="person name")
-type_into("الرقم التعريفي", "1001", step="person id")
+type_field(0, "Ahmed Mohamed Ali", step="person name")
+type_field(1, "1001", step="person id")
+scroll_to("إضافة الفرد")
 tap_text("إضافة الفرد", step="save person")
 check("8 the person was saved and listed", "Ahmed Mohamed Ali")
 
 tap_fab(step="add duplicate")
-type_into("الاسم الكامل *", "Ahmed Mohamed Ali", step="duplicate name")
+type_field(0, "Ahmed Mohamed Ali", step="duplicate name")
+scroll_to("إضافة الفرد")
 tap_text("إضافة الفرد", step="save duplicate")
 check("9 the duplicate person is blocked", "سجل مكرر")
 nodes = dump()
@@ -289,7 +314,7 @@ check("10 the duplicate dialog was dismissed")
 go_home()
 tap_scroll("تسجيل إشعار", step="new notification")
 check("11 the notification form opened", "عنوان الإشعار *")
-type_into("عنوان الإشعار *", "Test notification 1", step="title")
+type_field(0, "Test notification 1", step="title")
 scroll_to("صور")
 tap_text("صور", exact=False, step="pick images")
 time.sleep(2)
@@ -427,7 +452,7 @@ check("22 both exported files exist on disk")
 go_home()
 tap_scroll("بحث", step="search")
 check("23 the search screen opened", "بحث متقدم في الإشعارات والأفراد")
-type_into("بحث", num, step="search by number")
+type_field(0, num, step="search by number")
 time.sleep(2)
 nodes, hits = wait_for(num, True, 20)
 if not hits:
@@ -436,7 +461,7 @@ if not hits:
     fail("[search number] searching %s found nothing. Screen had: %s" % (num, texts(nodes)[:30]))
 check("24 search finds the notification by its number", "Test notification 1")
 
-type_into("بحث", "Ahmed", step="search by name")
+type_field(0, "Ahmed", step="search by name")
 time.sleep(2)
 nodes, hits = wait_for("Ahmed Mohamed Ali", True, 20)
 if not hits:

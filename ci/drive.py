@@ -424,8 +424,17 @@ if count != 3:
     fail("[attachments] expected 3 attachments on the saved notification, the screen reports %s. "
          "Screen had: %s" % (count, texts(nodes)[:30]))
 check("20 all three images are still attached after the restart")
-tiles = [n for n in nodes if n["clickable"] and n["pkg"] == PKG
-         and n["b"][2] - n["b"][0] > dp(50) and n["b"][3] - n["b"][1] > dp(50)]
+tiles = []
+for _ in range(4):
+    nodes = dump()
+    lbl = find_nodes("المرفقات", nodes)
+    floor = lbl[0]["y"] if lbl else 0
+    tiles = [n for n in nodes if n["clickable"] and n["pkg"] == PKG
+             and n["b"][2] - n["b"][0] > dp(50) and n["b"][3] - n["b"][1] > dp(50)
+             and n["y"] > floor]
+    if tiles:
+        break
+    swipe_up()
 if not tiles:
     fail("[attachments] no attachment tile to tap. Screen had: %s" % texts(nodes)[:30])
 tap_xy(tiles[0]["x"], tiles[0]["y"])

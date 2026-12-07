@@ -407,7 +407,8 @@ check("19 the saved notification reopens after a restart", num)
 
 
 def attachment_count():
-    """The details screen shows the attachment count next to the section title."""
+    """The details screen shows the attachment count next to the section title, further down the page."""
+    scroll_to("المرفقات")
     nodes = dump()
     lbl = find_nodes("المرفقات", nodes)
     if not lbl:

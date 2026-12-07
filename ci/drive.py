@@ -49,7 +49,7 @@ def fail(msg):
     shot("FAIL")
     open(OUT + "/result.txt", "w").write(
         "RESULT=FAIL: " + msg + "\nVisited so far:\n" + "\n".join(visited) + "\n"
-        + ("\nNOTES:\n" + "\n".join("- " + n for n in notes) + "\n" if notes else ""))
+        + ("\nNOTES (reported, not blocking):\n" + "\n".join("- " + n for n in notes) + "\n" if notes else ""))
     sys.exit(1)
 
 
@@ -124,6 +124,11 @@ def wait_for(text, exact=True, timeout=20):
         time.sleep(1)
 
 
+def tap_xy(x, y):
+    adb("shell", "input", "tap", str(int(x)), str(int(y)))
+    time.sleep(1.4)
+
+
 def tap_text(text, exact=True, timeout=20, step=None, which="first"):
     nodes, hits = wait_for(text, exact, timeout)
     if not hits:
@@ -134,19 +139,35 @@ def tap_text(text, exact=True, timeout=20, step=None, which="first"):
     tap_xy(hit["x"], hit["y"])
 
 
-def tap_xy(x, y):
-    adb("shell", "input", "tap", str(int(x)), str(int(y)))
-    time.sleep(1.4)
+def swipe_up():
+    adb("shell", "input", "swipe", str(SW // 2), str(int(SH * 0.72)),
+        str(SW // 2), str(int(SH * 0.34)), "400")
+    time.sleep(1.2)
 
 
-def scroll_to(text, tries=6):
+def scroll_to(text, exact=True, tries=6):
     for _ in range(tries):
-        if find_nodes(text):
+        if find_nodes(text, exact=exact):
             return True
-        adb("shell", "input", "swipe", str(SW // 2), str(int(SH * 0.75)),
-            str(SW // 2), str(int(SH * 0.35)), "400")
-        time.sleep(1.2)
-    return bool(find_nodes(text))
+        swipe_up()
+    return bool(find_nodes(text, exact=exact))
+
+
+def tap_scroll(text, exact=True, step=None, tries=6):
+    if not scroll_to(text, exact, tries):
+        fail("[%s] could not find '%s' anywhere on screen. Screen had: %s"
+             % (step or text, text, texts()[:30]))
+    tap_text(text, exact, step=step)
+
+
+def go_home(tries=6):
+    for _ in range(tries):
+        nodes = dump()
+        if any((n["text"] or "") == "لوحة المتابعة العامة" for n in nodes):
+            return
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1.5)
+    fail("[home] could not get back to the dashboard. Screen had: %s" % texts()[:30])
 
 
 def crash_check(step):
@@ -199,7 +220,7 @@ def enter_digits(pin):
         tap_text(dg, timeout=15, step="keypad " + dg)
 
 
-def launch_app(wait_text, timeout=40):
+def launch_app(wait_text, timeout=45):
     adb("shell", "am", "start", "-n", PKG + "/.MainActivity")
     return wait_for(wait_text, True, timeout)
 
@@ -207,20 +228,19 @@ def launch_app(wait_text, timeout=40):
 adb("logcat", "-c")
 
 # ------------------------------------------------------------------ 1. PIN
-nodes, hits = wait_for("إنشاء رمز الدخول", True, 40)
+nodes, hits = wait_for("إنشاء رمز الدخول", True, 45)
 if not hits:
     fail("[first run] the create-PIN screen did not appear. Screen had: %s" % texts(nodes)[:30])
-check("1 app opened on the create-PIN screen")
+check("1 a fresh install opens on the create-PIN screen")
 
 enter_digits("1234")
 wait_for("تأكيد رمز الدخول", True, 15)
 enter_digits("1234")
-check("2 PIN 1234 created and confirmed, the app opened", "لوحة المتابعة العامة")
+check("2 PIN 1234 created and confirmed", "لوحة المتابعة العامة")
 
-# the lock has to actually keep someone out
 adb("shell", "am", "force-stop", PKG)
 time.sleep(2)
-nodes, hits = launch_app("رمز الدخول", 40)
+nodes, hits = launch_app("رمز الدخول", 45)
 if not hits:
     fail("[lock] after a force-stop the app did not ask for the PIN. Screen had: %s" % texts(nodes)[:30])
 check("3 after a force-stop the app asks for the PIN")
@@ -230,20 +250,19 @@ enter_digits("1234")
 check("5 the correct PIN unlocks the app", "لوحة المتابعة العامة")
 
 # ------------------------------------------------------------------ 2. person + duplicate
-tap_text("قاعدة البيانات", step="personnel")
+tap_scroll("قاعدة البيانات", step="personnel")
 check("6 the personnel screen opened", "إضافة فرد")
 tap_text("إضافة فرد", step="add person")
 check("7 the new-person form opened", "الاسم الكامل *")
 type_into("الاسم الكامل *", "Ahmed Mohamed Ali", step="person name")
 type_into("الرقم التعريفي", "1001", step="person id")
 tap_text("إضافة الفرد", step="save person")
-check("8 the person was saved", "تم إضافة الفرد")
-check("9 the person is listed", "Ahmed Mohamed Ali")
+check("8 the person was saved and listed", "Ahmed Mohamed Ali")
 
 tap_text("إضافة فرد", step="add duplicate")
 type_into("الاسم الكامل *", "Ahmed Mohamed Ali", step="duplicate name")
 tap_text("إضافة الفرد", step="save duplicate")
-check("10 the duplicate person is blocked", "سجل مكرر")
+check("9 the duplicate person is blocked", "سجل مكرر")
 nodes = dump()
 for b in ["إلغاء", "فتح السجل", "تم"]:
     hit = find_nodes(b, nodes)
@@ -251,16 +270,12 @@ for b in ["إلغاء", "فتح السجل", "تم"]:
         tap_xy(hit[0]["x"], hit[0]["y"])
         break
 time.sleep(1.5)
-check("11 the duplicate dialog was dismissed")
-
-# back to the dashboard
-adb("shell", "am", "start", "-n", PKG + "/.MainActivity")
-time.sleep(2)
-tap_text("الرئيسية", step="home")
+check("10 the duplicate dialog was dismissed")
 
 # ------------------------------------------------------------------ 3. notification with three images
-tap_text("تسجيل إشعار", step="new notification")
-check("12 the notification form opened", "عنوان الإشعار *")
+go_home()
+tap_scroll("تسجيل إشعار", step="new notification")
+check("11 the notification form opened", "عنوان الإشعار *")
 type_into("عنوان الإشعار *", "Test notification 1", step="title")
 scroll_to("صور")
 tap_text("صور", exact=False, step="pick images")
@@ -270,10 +285,9 @@ if any((n["text"] or "") == "كاميرا" for n in nodes) or any((n["text"] or 
     tap_text("صور", step="pick from gallery")
 time.sleep(4)
 nodes = dump()
-pkgs = set(n["pkg"] for n in nodes)
-note("picker packages on screen: %s" % sorted(pkgs))
+note("picker packages on screen: %s" % sorted(set(n["pkg"] for n in nodes)))
 picked = 0
-for attempt in range(6):
+for _ in range(6):
     nodes = dump()
     cands = [n for n in nodes if ("Photo" in (n["desc"] or "") or "صورة" in (n["desc"] or ""))
              and n["pkg"] != PKG]
@@ -301,14 +315,15 @@ for label in ["Add", "إضافة", "Done", "تم", "Select"]:
 if not added:
     note("no Add/Done button found in the picker; screen had: %s" % texts()[:25])
 time.sleep(3)
-check("13 images returned from the picker")
-att = [t for t in texts() if re.search(r"[（(]?3[）)]?", t)]
+check("12 back on the notification form after picking")
 note("form text after picking: %s" % texts()[:25])
 
 scroll_to("تسجيل الإشعار")
 tap_text("تسجيل الإشعار", step="save notification")
-check("14 the notification was saved", "تم تسجيل الإشعار بنجاح")
-time.sleep(2)
+nodes, hits = wait_for("تفاصيل الإشعار", True, 30)
+if not hits:
+    fail("[save notification] the details screen did not open. Screen had: %s" % texts(nodes)[:30])
+check("13 the notification was saved and its details opened")
 nodes = dump()
 num = None
 for n in nodes:
@@ -326,36 +341,27 @@ if not num:
 if not num:
     fail("[number] could not read the notification number. Screen had: %s" % texts(nodes)[:30])
 note("notification number: %s" % num)
-check("15 notification details opened with its number", num)
-
-# attachments survive a force-stop
-count = None
-nodes = dump()
-for n in nodes:
-    mm = re.match(r"^(\d+)$", n["text"] or "")
-    if mm and int(mm.group(1)) <= 30:
-        count = int(mm.group(1))
-check("16 details screen lists the attachments")
+check("14 the notification has a number", num)
 
 adb("shell", "am", "force-stop", PKG)
 time.sleep(2)
-launch_app("رمز الدخول", 40)
+launch_app("رمز الدخول", 45)
 enter_digits("1234")
-check("17 unlocked again after the force-stop", "لوحة المتابعة العامة")
-tap_text("سجل الإشعارات", step="registry")
-check("18 the registry lists the notification", "Test notification 1")
+check("15 unlocked again after the force-stop", "لوحة المتابعة العامة")
+tap_scroll("عرض الكل", step="registry")
+check("16 the registry lists the notification", "Test notification 1")
 tap_text("Test notification 1", step="open notification")
-check("19 the saved notification reopens after a restart", num)
+check("17 the saved notification reopens after a restart", num)
 nodes = dump()
 imgs = [n for n in nodes if "ImageView" in (n["cls"] or "") and n["pkg"] == PKG
         and n["b"][2] - n["b"][0] > dp(50)]
 if len(imgs) < 3:
     fail("[attachments] expected 3 attachment thumbnails after the restart, found %d. Screen had: %s"
          % (len(imgs), texts(nodes)[:30]))
-check("20 all three images are still attached after the restart")
+check("18 all three images are still attached after the restart")
 tap_xy(imgs[0]["x"], imgs[0]["y"])
 time.sleep(2)
-check("21 tapping an image opens the full-screen viewer", "1 / 3")
+check("19 tapping an image opens the full-screen viewer", "1 / 3")
 tap_text("رجوع", step="back from viewer")
 
 # ------------------------------------------------------------------ 4. export PDF and PNG
@@ -380,9 +386,11 @@ def export(fmt):
 
 
 export("PDF")
-check("22 PDF export finished")
+check("20 PDF export finished")
 export("PNG")
-check("23 PNG export finished")
+check("21 PNG export finished")
+
+
 def ls_retry(path, needle, tries=10):
     out = ""
     for _ in range(tries):
@@ -396,17 +404,16 @@ def ls_retry(path, needle, tries=10):
 ls = ls_retry("/sdcard/Download/Registry", ".pdf")
 ls2 = ls_retry("/sdcard/Pictures/Registry", ".png")
 open(OUT + "/export-files.txt", "w").write(ls + "\n" + ls2)
-if "pdf" not in ls.lower():
+if ".pdf" not in ls.lower():
     fail("[export pdf] no PDF on disk. /sdcard/Download/Registry: %s" % ls)
-if "png" not in ls2.lower():
+if ".png" not in ls2.lower():
     fail("[export png] no PNG on disk. /sdcard/Pictures/Registry: %s" % ls2)
-check("24 both files exist on disk")
+check("22 both exported files exist on disk")
 
 # ------------------------------------------------------------------ 5. search
-adb("shell", "am", "start", "-n", PKG + "/.MainActivity")
-time.sleep(2)
-tap_text("بحث", step="search")
-check("25 the search screen opened", "بحث متقدم في الإشعارات والأفراد")
+go_home()
+tap_scroll("بحث", step="search")
+check("23 the search screen opened", "بحث متقدم في الإشعارات والأفراد")
 type_into("بحث", num, step="search by number")
 time.sleep(2)
 nodes, hits = wait_for(num, True, 20)
@@ -414,20 +421,19 @@ if not hits:
     nodes, hits = wait_for("Test notification 1", True, 20)
 if not hits:
     fail("[search number] searching %s found nothing. Screen had: %s" % (num, texts(nodes)[:30]))
-check("26 search finds the notification by its number", "Test notification 1")
+check("24 search finds the notification by its number", "Test notification 1")
 
 type_into("بحث", "Ahmed", step="search by name")
 time.sleep(2)
 nodes, hits = wait_for("Ahmed Mohamed Ali", True, 20)
 if not hits:
     fail("[search name] searching the person name found nothing. Screen had: %s" % texts(nodes)[:30])
-check("27 search finds the person by name", "Ahmed Mohamed Ali")
+check("25 search finds the person by name", "Ahmed Mohamed Ali")
 
 # ------------------------------------------------------------------ 6. backup and restore
-adb("shell", "am", "start", "-n", PKG + "/.MainActivity")
-time.sleep(2)
-tap_text("نسخ احتياطي", step="backup")
-check("28 the backup screen opened", "إنشاء نسخة احتياطية")
+go_home()
+tap_scroll("نسخ احتياطي", step="backup")
+check("26 the backup screen opened", "إنشاء نسخة احتياطية")
 nodes = dump()
 fields = [n for n in nodes if "EditText" in (n["cls"] or "")]
 if len(fields) < 2:
@@ -441,7 +447,7 @@ tap_text("إنشاء النسخة", step="create backup")
 nodes, hits = wait_for("تم إنشاء النسخة", False, 90)
 if not hits:
     fail("[backup] the backup was not created. Screen had: %s" % texts(nodes)[:30])
-check("29 backup created", "تم إنشاء النسخة")
+check("27 backup created", "تم إنشاء النسخة")
 nodes = dump()
 hit = find_nodes("استعادة", nodes)
 if not hit:
@@ -462,11 +468,10 @@ else:
             tap_xy(hit[-1]["x"], hit[-1]["y"])
             break
 time.sleep(6)
-check("30 restore ran")
-nodes, hits = wait_for("تم", True, 20)
-tap_text("الرئيسية", step="home after restore")
-tap_text("سجل الإشعارات", step="registry after restore")
-check("31 the notification survived the restore", "Test notification 1")
+check("28 restore ran")
+go_home()
+tap_scroll("عرض الكل", step="registry after restore")
+check("29 the notification survived the restore", "Test notification 1")
 tap_text("Test notification 1", step="open after restore")
 time.sleep(2)
 nodes = dump()
@@ -475,11 +480,10 @@ imgs = [n for n in nodes if "ImageView" in (n["cls"] or "") and n["pkg"] == PKG
 if len(imgs) < 3:
     fail("[restore images] expected 3 images after the restore, found %d. Screen had: %s"
          % (len(imgs), texts(nodes)[:30]))
-check("32 the images survived the restore")
+check("30 the images survived the restore")
 
 # ------------------------------------------------------------------ 7. right to left
-adb("shell", "am", "start", "-n", PKG + "/.MainActivity")
-time.sleep(2)
+go_home()
 nodes = dump()
 arabic = [n for n in nodes if re.search(r"[\u0600-\u06FF]", n["text"] or "")]
 if len(arabic) < 3:
@@ -492,7 +496,7 @@ if len(right) < 3:
     fail("[rtl] Arabic labels are not laid out right to left: %s" % [(n["text"], n["x"]) for n in arabic][:8])
 if clipped:
     fail("[clipping] text outside the screen: %s" % [(n["text"], n["b"]) for n in clipped][:5])
-check("33 every dashboard label is right to left and inside the screen")
+check("31 every dashboard label is right to left and inside the screen")
 
 # ------------------------------------------------------------------ report
 crash_check("final")

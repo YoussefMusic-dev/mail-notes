@@ -1,0 +1,2 @@
+-keep class net.zetetic.** { *; }
+-dontwarn org.slf4j.**

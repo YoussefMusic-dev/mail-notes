@@ -251,6 +251,20 @@ def type_field(i, value, step=None):
     dismiss_ime()
 
 
+def type_labeled(label, value, step=None):
+    """Scroll to a labelled field, tap the label (which sits inside the field) and type."""
+    if not scroll_to(label, exact=False):
+        fail("[%s] could not scroll to the '%s' field. Screen had: %s"
+             % (step or label, label, texts()[:30]))
+    nodes = find_nodes(label, exact=False)
+    if not nodes:
+        fail("[%s] no '%s' field on screen. Screen had: %s" % (step or label, label, texts()[:30]))
+    tap_xy(nodes[0]["x"], nodes[0]["y"])
+    adb("shell", "input", "text", value.replace(" ", "%s"))
+    time.sleep(0.8)
+    dismiss_ime()
+
+
 def enter_digits(pin):
     for dg in pin:
         tap_text(dg, timeout=15, step="keypad " + dg)
@@ -313,15 +327,12 @@ check("10 the duplicate dialog was dismissed")
 # ------------------------------------------------------------------ 3. notification with three images
 go_home()
 tap_scroll("تسجيل إشعار", step="new notification")
-check("11 the notification form opened", "عنوان الإشعار *")
-type_field(0, "Test notification 1", step="title")
+check("11 the notification form opened", "إشعار جديد")
+type_labeled("عنوان الإشعار *", "Test notification 1", step="title")
 scroll_to("صور")
-tap_text("صور", exact=False, step="pick images")
-time.sleep(2)
-nodes = dump()
-if any((n["text"] or "") == "كاميرا" for n in nodes) or any((n["text"] or "") == "مستند" for n in nodes):
-    tap_text("صور", step="pick from gallery")
-time.sleep(4)
+# the "صور" button opens the system photo picker directly; the form also shows كاميرا and مستند
+tap_text("صور", step="pick images")
+time.sleep(5)
 nodes = dump()
 note("picker packages on screen: %s" % sorted(set(n["pkg"] for n in nodes)))
 picked = 0

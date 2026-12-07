@@ -109,7 +109,8 @@ private fun Root(activity: FragmentActivity) {
     val prefs = repo.prefs
     val settings by prefs.state.collectAsState()
     var splashDone by remember { mutableStateOf(false) }
-    var unlocked by remember { mutableStateOf(!prefs.current.pinSet) }
+    // start locked every launch: on a fresh install this is the create-PIN screen, after that the unlock screen
+    var unlocked by remember { mutableStateOf(false) }
     val lastStop = remember { longArrayOf(0L) }
 
     LaunchedEffect(Unit) {

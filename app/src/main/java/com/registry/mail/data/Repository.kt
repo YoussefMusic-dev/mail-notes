@@ -133,7 +133,8 @@ class Repository(val context: Context) {
 
     suspend fun seedIfNeeded() {
         if (prefs.current.seeded) return
-        Seed.run(this)
+        // reference lists only: sample people and notifications stay behind the Settings button
+        Seed.run(this, demo = false)
         prefs.setSeeded(true)
     }
 

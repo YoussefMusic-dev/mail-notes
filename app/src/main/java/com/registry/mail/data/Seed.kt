@@ -14,7 +14,7 @@ object Seed {
     private val officerRanks = listOf("ملازم أول", "نقيب", "رائد", "مقدم")
     private val policeRanks = listOf("أمين شرطة", "رقيب", "عريف")
 
-    suspend fun run(repo: Repository) {
+    suspend fun run(repo: Repository, demo: Boolean = true) {
         if (repo.lists.count() == 0) {
             departments.forEachIndexed { i, d ->
                 repo.lists.insert(ListItem(type = ListItem.TYPE_DEPARTMENT, name = d, sortOrder = i))
@@ -26,6 +26,7 @@ object Seed {
                 repo.lists.insert(ListItem(type = ListItem.TYPE_RANK, name = r, cat = Cat.POLICE, sortOrder = i))
             }
         }
+        if (!demo) return
         if (repo.persons.count() > 0) return
 
         val people = listOf(

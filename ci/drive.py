@@ -246,6 +246,11 @@ def type_field(i, value, step=None):
         fail("[%s] wanted text field %d, the screen has %d. Screen had: %s"
              % (step or "type", i, len(fs), texts()[:30]))
     tap_xy(fs[i]["x"], fs[i]["y"])
+    # a field that already holds a query must be emptied first, or the new text is appended to it
+    adb("shell", "input", "keycombination", "113", "29")
+    time.sleep(0.4)
+    adb("shell", "input", "keyevent", "67")
+    time.sleep(0.4)
     adb("shell", "input", "text", value.replace(" ", "%s"))
     time.sleep(0.8)
     dismiss_ime()

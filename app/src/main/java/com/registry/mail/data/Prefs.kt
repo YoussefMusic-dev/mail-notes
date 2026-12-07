@@ -40,23 +40,23 @@ class Prefs(context: Context) {
         seeded = sp.getBoolean("seeded", false)
     )
 
-    fun setAppName(v: String) = put { sp.edit().putString("appName", v) }
-    fun setLogoPath(v: String) = put { sp.edit().putString("logoPath", v) }
-    fun setBiometric(v: Boolean) = put { sp.edit().putBoolean("biometric", v) }
-    fun setAutoLock(v: Int) = put { sp.edit().putInt("autoLock", v) }
-    fun setReminders(v: Boolean) = put { sp.edit().putBoolean("reminders", v) }
-    fun setBackupDays(v: Int) = put { sp.edit().putInt("backupDays", v) }
-    fun setLastBackup(v: Long) = put { sp.edit().putLong("lastBackup", v) }
-    fun setDefaultFormat(v: String) = put { sp.edit().putString("defaultFormat", v) }
-    fun setDarkTheme(v: Boolean) = put { sp.edit().putBoolean("darkTheme", v) }
-    fun setSeeded(v: Boolean) = put { sp.edit().putBoolean("seeded", v) }
+    fun setAppName(v: String) = put { sp.edit().putString("appName", v).apply() }
+    fun setLogoPath(v: String) = put { sp.edit().putString("logoPath", v).apply() }
+    fun setBiometric(v: Boolean) = put { sp.edit().putBoolean("biometric", v).apply() }
+    fun setAutoLock(v: Int) = put { sp.edit().putInt("autoLock", v).apply() }
+    fun setReminders(v: Boolean) = put { sp.edit().putBoolean("reminders", v).apply() }
+    fun setBackupDays(v: Int) = put { sp.edit().putInt("backupDays", v).apply() }
+    fun setLastBackup(v: Long) = put { sp.edit().putLong("lastBackup", v).apply() }
+    fun setDefaultFormat(v: String) = put { sp.edit().putString("defaultFormat", v).apply() }
+    fun setDarkTheme(v: Boolean) = put { sp.edit().putBoolean("darkTheme", v).apply() }
+    fun setSeeded(v: Boolean) = put { sp.edit().putBoolean("seeded", v).apply() }
 
     fun pinHash(): String? = sp.getString("pinHash", null)
     fun pinSalt(): String? = sp.getString("pinSalt", null)
     fun savePin(hash: String, salt: String) = put {
-        sp.edit().putString("pinHash", hash).putString("pinSalt", salt)
+        sp.edit().putString("pinHash", hash).putString("pinSalt", salt).apply()
     }
-    fun clearPin() = put { sp.edit().remove("pinHash").remove("pinSalt") }
+    fun clearPin() = put { sp.edit().remove("pinHash").remove("pinSalt").apply() }
 
     private fun put(block: () -> Unit) {
         block()

@@ -435,23 +435,27 @@ tap_text("رجوع", step="back from viewer")
 
 # ------------------------------------------------------------------ 4. export PDF and PNG
 def export(fmt):
-    tap_text("تصدير", step="export button")
+    if not find_nodes("اختر صيغة الملف"):
+        tap_text("تصدير", step="export button")
     check("export screen opened for " + fmt, "اختر صيغة الملف")
     tap_text(fmt, step="format " + fmt)
     tap_text("إنشاء الملف", step="create " + fmt)
-    nodes, hits = wait_for("الملف جاهز", True, 120)
+    nodes, hits = wait_for("تم إنشاء الملف بنجاح", False, 150)
     if not hits:
         fail("[export %s] the file was not generated. Screen had: %s" % (fmt, texts(nodes)[:30]))
-    if not scroll_to("حفظ على الجهاز"):
-        fail("[export %s] no save button after generating. Screen had: %s" % (fmt, texts()[:30]))
-    tap_text("حفظ على الجهاز", step="save " + fmt)
+    note("export %s generated: %s" % (fmt, [t for t in texts(nodes) if "." in t][:2]))
+    hit = [n for n in nodes if "حفظ" in (n["text"] or "") and n["pkg"] == PKG]
+    if not hit:
+        fail("[export %s] no save button in the export dialog. Screen had: %s" % (fmt, texts(nodes)[:30]))
+    tap_xy(hit[0]["x"], hit[0]["y"])
     time.sleep(4)
     said = [t for t in texts() if "تم الحفظ" in t or "تعذر" in t]
-    note("export %s screen said: %s" % (fmt, said[:2]))
-    for b in ["تم", "إلغاء"]:
-        hit = find_nodes(b)
-        if hit:
-            tap_xy(hit[0]["x"], hit[0]["y"])
+    note("export %s said: %s" % (fmt, said[:2]))
+    nodes = dump()
+    for b in ["تم"]:
+        h = [n for n in nodes if (n["text"] or "").strip() == b]
+        if h:
+            tap_xy(h[0]["x"], h[0]["y"])
             break
     time.sleep(2)
 
@@ -504,52 +508,51 @@ check("27 search finds the person by name", "Ahmed Mohamed Ali")
 # ------------------------------------------------------------------ 6. backup and restore
 go_home()
 tap_scroll("نسخ احتياطي", step="backup")
-check("28 the backup screen opened", "إنشاء نسخة احتياطية")
-nodes = dump()
-fields = [n for n in nodes if "EditText" in (n["cls"] or "")]
-if len(fields) < 2:
-    fail("[backup] expected two password fields, found %d. Screen had: %s" % (len(fields), texts(nodes)[:30]))
-tap_xy(fields[0]["x"], fields[0]["y"])
-adb("shell", "input", "text", "backup123")
-tap_xy(fields[1]["x"], fields[1]["y"])
-adb("shell", "input", "text", "backup123")
-time.sleep(1)
-tap_text("إنشاء النسخة", step="create backup")
-nodes, hits = wait_for("تم إنشاء النسخة", False, 90)
+check("the backup screen opened", "نسخ مشفّرة محليًا")
+tap_text("نسخة جديدة", step="new backup")
+nodes, hits = wait_for("كلمة مرور النسخة", False, 15)
 if not hits:
-    fail("[backup] the backup was not created. Screen had: %s" % texts(nodes)[:30])
-check("29 backup created", "تم إنشاء النسخة")
+    fail("[backup] the new-backup dialog did not open. Screen had: %s" % texts(nodes)[:30])
+type_field(0, "backup123", step="backup password")
+type_field(1, "backup123", step="backup password again")
+tap_text("إنشاء النسخة", step="create backup")
+listed = False
+for _ in range(30):
+    nodes = dump()
+    if find_nodes("استعادة", nodes):
+        listed = True
+        break
+    time.sleep(2)
+if not listed:
+    fail("[backup] no backup row appeared after creating one. Screen had: %s" % texts(nodes)[:30])
+check("the backup was created and listed")
+
+hit = find_nodes("استعادة")
+tap_xy(hit[0]["x"], hit[0]["y"])
+nodes, hits = wait_for("استعادة النسخة", True, 15)
+if not hits:
+    fail("[restore] the restore dialog did not open. Screen had: %s" % texts(nodes)[:30])
+type_field(0, "backup123", step="restore password")
 nodes = dump()
-hit = find_nodes("استعادة", nodes)
-if not hit:
-    fail("[restore] no restore action on the backup list. Screen had: %s" % texts(nodes)[:30])
-tap_xy(hit[-1]["x"], hit[-1]["y"])
-time.sleep(2)
-nodes = dump()
-fields = [n for n in nodes if "EditText" in (n["cls"] or "")]
-if not fields:
-    note("no password field after tapping restore; screen had: %s" % texts(nodes)[:25])
-else:
-    tap_xy(fields[0]["x"], fields[0]["y"])
-    adb("shell", "input", "text", "backup123")
-    time.sleep(1)
-    for b in ["استعادة", "تأكيد", "حفظ", "تم"]:
-        hit = find_nodes(b)
-        if hit:
-            tap_xy(hit[-1]["x"], hit[-1]["y"])
-            break
+btn = [n for n in nodes if (n["text"] or "") == "استعادة" and n["y"] > SH * 0.4]
+if not btn:
+    fail("[restore] no confirm button in the restore dialog. Screen had: %s" % texts(nodes)[:30])
+tap_xy(btn[0]["x"], btn[0]["y"])
 time.sleep(6)
-check("30 restore ran")
+nodes, hits = wait_for("رمز الدخول", True, 60)
+if hits:
+    enter_digits("1234")
+check("the restore finished and the app reopened", "لوحة المتابعة العامة")
 go_home()
 tap_scroll("عرض الكل", step="registry after restore")
-check("31 the notification survived the restore", "Test notification 1")
+check("28 the notification survived the restore", "Test notification 1")
 tap_text("Test notification 1", step="open after restore")
 time.sleep(2)
 count, nodes = attachment_count()
 if count != 3:
     fail("[restore images] expected 3 attachments after the restore, the screen reports %s. "
          "Screen had: %s" % (count, texts(nodes)[:30]))
-check("32 the images survived the restore")
+check("29 the images survived the restore")
 
 # ------------------------------------------------------------------ 7. right to left
 go_home()
@@ -565,7 +568,7 @@ if len(right) < 3:
     fail("[rtl] Arabic labels are not laid out right to left: %s" % [(n["text"], n["x"]) for n in arabic][:8])
 if clipped:
     fail("[clipping] text outside the screen: %s" % [(n["text"], n["b"]) for n in clipped][:5])
-check("33 every dashboard label is right to left and inside the screen")
+check("30 every dashboard label is right to left and inside the screen")
 
 # ------------------------------------------------------------------ report
 crash_check("final")

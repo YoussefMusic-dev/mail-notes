@@ -215,6 +215,19 @@ def type_into(label, value, step=None):
     time.sleep(1)
 
 
+def tap_fab(step=None):
+    """The add button is a Compose extended floating action button: it has no text node in the
+    accessibility dump, so find the widest clickable node in the bottom band of the screen."""
+    nodes = dump()
+    cands = [n for n in nodes if n["clickable"] and n["y"] > SH * 0.78
+             and (n["b"][2] - n["b"][0]) > dp(70)]
+    if not cands:
+        fail("[%s] no floating action button at the bottom of the screen. Screen had: %s"
+             % (step or "fab", texts(nodes)[:30]))
+    cand = max(cands, key=lambda n: n["b"][2] - n["b"][0])
+    tap_xy(cand["x"], cand["y"])
+
+
 def enter_digits(pin):
     for dg in pin:
         tap_text(dg, timeout=15, step="keypad " + dg)
@@ -251,15 +264,15 @@ check("5 the correct PIN unlocks the app", "لوحة المتابعة العام
 
 # ------------------------------------------------------------------ 2. person + duplicate
 tap_scroll("قاعدة البيانات", step="personnel")
-check("6 the personnel screen opened", "إضافة فرد")
-tap_text("إضافة فرد", step="add person")
+check("6 the personnel screen opened", "بحث بالاسم أو الرقم أو القسم")
+tap_fab(step="add person")
 check("7 the new-person form opened", "الاسم الكامل *")
 type_into("الاسم الكامل *", "Ahmed Mohamed Ali", step="person name")
 type_into("الرقم التعريفي", "1001", step="person id")
 tap_text("إضافة الفرد", step="save person")
 check("8 the person was saved and listed", "Ahmed Mohamed Ali")
 
-tap_text("إضافة فرد", step="add duplicate")
+tap_fab(step="add duplicate")
 type_into("الاسم الكامل *", "Ahmed Mohamed Ali", step="duplicate name")
 tap_text("إضافة الفرد", step="save duplicate")
 check("9 the duplicate person is blocked", "سجل مكرر")

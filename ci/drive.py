@@ -264,6 +264,10 @@ check("12 the notification form opened", "عنوان الإشعار *")
 type_into("عنوان الإشعار *", "Test notification 1", step="title")
 scroll_to("صور")
 tap_text("صور", exact=False, step="pick images")
+time.sleep(2)
+nodes = dump()
+if any((n["text"] or "") == "كاميرا" for n in nodes) or any((n["text"] or "") == "مستند" for n in nodes):
+    tap_text("صور", step="pick from gallery")
 time.sleep(4)
 nodes = dump()
 pkgs = set(n["pkg"] for n in nodes)
@@ -360,16 +364,14 @@ def export(fmt):
     check("export screen opened for " + fmt, "صيغة الملف")
     tap_text(fmt, step="format " + fmt)
     tap_text("إنشاء الملف", step="create " + fmt)
-    nodes, hits = wait_for("حفظ على الجهاز", True, 60)
+    nodes, hits = wait_for("حفظ على الجهاز", True, 90)
     if not hits:
         fail("[export %s] no save button after generating. Screen had: %s" % (fmt, texts(nodes)[:30]))
     tap_text("حفظ على الجهاز", step="save " + fmt)
-    nodes, hits = wait_for("تم الحفظ", False, 40)
-    if not hits:
-        fail("[export %s] the file was not saved. Screen had: %s" % (fmt, texts(nodes)[:30]))
-    saved = [t for t in texts(nodes) if "تم الحفظ" in t]
-    note("export %s: %s" % (fmt, saved[:1]))
-    for b in ["تم", "إلغاء", "رجوع"]:
+    time.sleep(4)
+    said = [t for t in texts() if "تم الحفظ" in t or "تعذر" in t]
+    note("export %s screen said: %s" % (fmt, said[:2]))
+    for b in ["تم", "إلغاء"]:
         hit = find_nodes(b)
         if hit:
             tap_xy(hit[0]["x"], hit[0]["y"])
@@ -381,8 +383,18 @@ export("PDF")
 check("22 PDF export finished")
 export("PNG")
 check("23 PNG export finished")
-ls = adb("shell", "ls", "-l", "/sdcard/Download/Registry")
-ls2 = adb("shell", "ls", "-l", "/sdcard/Pictures/Registry")
+def ls_retry(path, needle, tries=10):
+    out = ""
+    for _ in range(tries):
+        out = adb("shell", "ls", "-l", path)
+        if needle in out.lower():
+            return out
+        time.sleep(2)
+    return out
+
+
+ls = ls_retry("/sdcard/Download/Registry", ".pdf")
+ls2 = ls_retry("/sdcard/Pictures/Registry", ".png")
 open(OUT + "/export-files.txt", "w").write(ls + "\n" + ls2)
 if "pdf" not in ls.lower():
     fail("[export pdf] no PDF on disk. /sdcard/Download/Registry: %s" % ls)

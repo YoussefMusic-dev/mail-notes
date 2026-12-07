@@ -334,6 +334,7 @@ scroll_to("صور")
 tap_text("صور", step="pick images")
 time.sleep(5)
 nodes = dump()
+save_ui("picker")
 note("picker packages on screen: %s" % sorted(set(n["pkg"] for n in nodes)))
 picked = 0
 for _ in range(6):
@@ -354,17 +355,21 @@ for _ in range(6):
 note("images tapped in the picker: %d" % picked)
 shot("picker-selection")
 added = False
-for label in ["Add", "إضافة", "Done", "تم", "Select"]:
+for _ in range(3):
     nodes = dump()
-    hit = [n for n in nodes if n["text"] == label and n["pkg"] != PKG]
+    hit = [n for n in nodes if n["pkg"] != PKG
+           and re.match(r"^(Add|إضافة|Done|تم|Select)( \(\d+\))?$", (n["text"] or ""))]
+    if not hit:
+        hit = [n for n in nodes if n["pkg"] != PKG and "Add" in (n["text"] or "")]
     if hit:
         tap_xy(hit[0]["x"], hit[0]["y"])
         added = True
         break
+    time.sleep(2)
 if not added:
     note("no Add/Done button found in the picker; screen had: %s" % texts()[:25])
-time.sleep(3)
-check("12 back on the notification form after picking")
+time.sleep(4)
+check("12 back on the notification form with the picked images", "المرفقات")
 note("form text after picking: %s" % texts()[:25])
 
 scroll_to("تسجيل الإشعار")

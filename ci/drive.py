@@ -436,12 +436,14 @@ tap_text("رجوع", step="back from viewer")
 # ------------------------------------------------------------------ 4. export PDF and PNG
 def export(fmt):
     tap_text("تصدير", step="export button")
-    check("export screen opened for " + fmt, "صيغة الملف")
+    check("export screen opened for " + fmt, "اختر صيغة الملف")
     tap_text(fmt, step="format " + fmt)
     tap_text("إنشاء الملف", step="create " + fmt)
-    nodes, hits = wait_for("حفظ على الجهاز", True, 90)
+    nodes, hits = wait_for("الملف جاهز", True, 120)
     if not hits:
-        fail("[export %s] no save button after generating. Screen had: %s" % (fmt, texts(nodes)[:30]))
+        fail("[export %s] the file was not generated. Screen had: %s" % (fmt, texts(nodes)[:30]))
+    if not scroll_to("حفظ على الجهاز"):
+        fail("[export %s] no save button after generating. Screen had: %s" % (fmt, texts()[:30]))
     tap_text("حفظ على الجهاز", step="save " + fmt)
     time.sleep(4)
     said = [t for t in texts() if "تم الحفظ" in t or "تعذر" in t]

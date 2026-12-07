@@ -331,9 +331,9 @@ check("11 the notification form opened", "إشعار جديد")
 # a notification cannot be saved without the person it is about
 tap_text("اختيار من القاعدة", step="choose person from the database")
 tap_text("Ahmed Mohamed Ali", step="pick the person")
-check("32 the person is linked to the notification", "Ahmed Mohamed Ali")
+check("12 the person is linked to the notification", "Ahmed Mohamed Ali")
 type_labeled("عنوان الإشعار *", "Test notification 1", step="title")
-check("33 the title was typed into the form", "Test notification 1")
+check("13 the title was typed into the form", "Test notification 1")
 scroll_to("صور")
 # the "صور" button opens the system photo picker directly; the form also shows كاميرا and مستند
 tap_text("صور", step="pick images")
@@ -374,16 +374,16 @@ for _ in range(3):
 if not added:
     note("no Add/Done button found in the picker; screen had: %s" % texts()[:25])
 time.sleep(4)
-check("32 back on the notification form with the picked images", "المرفقات")
+check("14 back on the notification form with the picked images", "المرفقات")
 note("form text after picking: %s" % texts()[:25])
 
 scroll_to("تسجيل الإشعار")
 tap_text("تسجيل الإشعار", step="save notification")
-nodes, hits = wait_for("تفاصيل الإشعار", True, 30)
+check("15 the notification was saved and the app returned to the dashboard", "لوحة المتابعة العامة")
+tap_scroll("عرض الكل", step="registry")
+nodes, hits = wait_for("Test notification 1", True, 25)
 if not hits:
-    fail("[save notification] the details screen did not open. Screen had: %s" % texts(nodes)[:30])
-check("33 the notification was saved and its details opened")
-nodes = dump()
+    fail("[registry] the saved notification is not in the registry. Screen had: %s" % texts(nodes)[:30])
 num = None
 for n in nodes:
     mm = re.search(r"N-\d{4}-\d{4}", n["text"] or "")
@@ -391,26 +391,19 @@ for n in nodes:
         num = mm.group(0)
         break
 if not num:
-    for n in nodes:
-        if (n["text"] or "") == "رقم الإشعار":
-            below = [m for m in nodes if m["y"] > n["y"] and m["text"]]
-            if below:
-                num = min(below, key=lambda m: m["y"])["text"]
-                break
-if not num:
-    fail("[number] could not read the notification number. Screen had: %s" % texts(nodes)[:30])
+    fail("[number] the registry row carries no notification number. Screen had: %s" % texts(nodes)[:30])
 note("notification number: %s" % num)
-check("32 the notification has a number", num)
+check("16 the registry lists the notification with its number", num)
 
 adb("shell", "am", "force-stop", PKG)
 time.sleep(2)
 launch_app("رمز الدخول", 45)
 enter_digits("1234")
-check("33 unlocked again after the force-stop", "لوحة المتابعة العامة")
+check("17 unlocked again after the force-stop", "لوحة المتابعة العامة")
 tap_scroll("عرض الكل", step="registry")
-check("32 the registry lists the notification", "Test notification 1")
+check("18 the registry still lists the notification after a restart", "Test notification 1")
 tap_text("Test notification 1", step="open notification")
-check("33 the saved notification reopens after a restart", num)
+check("19 the saved notification reopens after a restart", num)
 
 
 def attachment_count():
@@ -429,14 +422,14 @@ count, nodes = attachment_count()
 if count != 3:
     fail("[attachments] expected 3 attachments on the saved notification, the screen reports %s. "
          "Screen had: %s" % (count, texts(nodes)[:30]))
-check("32 all three images are still attached after the restart")
+check("20 all three images are still attached after the restart")
 tiles = [n for n in nodes if n["clickable"] and n["pkg"] == PKG
          and n["b"][2] - n["b"][0] > dp(50) and n["b"][3] - n["b"][1] > dp(50)]
 if not tiles:
     fail("[attachments] no attachment tile to tap. Screen had: %s" % texts(nodes)[:30])
 tap_xy(tiles[0]["x"], tiles[0]["y"])
 time.sleep(2)
-check("33 tapping an image opens the full-screen viewer", "1 / 3")
+check("21 tapping an image opens the full-screen viewer", "1 / 3")
 tap_text("رجوع", step="back from viewer")
 
 # ------------------------------------------------------------------ 4. export PDF and PNG
@@ -461,9 +454,9 @@ def export(fmt):
 
 
 export("PDF")
-check("32 PDF export finished")
+check("22 PDF export finished")
 export("PNG")
-check("33 PNG export finished")
+check("23 PNG export finished")
 
 
 def ls_retry(path, needle, tries=10):
@@ -483,12 +476,12 @@ if ".pdf" not in ls.lower():
     fail("[export pdf] no PDF on disk. /sdcard/Download/Registry: %s" % ls)
 if ".png" not in ls2.lower():
     fail("[export png] no PNG on disk. /sdcard/Pictures/Registry: %s" % ls2)
-check("32 both exported files exist on disk")
+check("24 both exported files exist on disk")
 
 # ------------------------------------------------------------------ 5. search
 go_home()
 tap_scroll("بحث", step="search")
-check("33 the search screen opened", "بحث متقدم في الإشعارات والأفراد")
+check("25 the search screen opened", "بحث متقدم في الإشعارات والأفراد")
 type_field(0, num, step="search by number")
 time.sleep(2)
 nodes, hits = wait_for(num, True, 20)
@@ -496,19 +489,19 @@ if not hits:
     nodes, hits = wait_for("Test notification 1", True, 20)
 if not hits:
     fail("[search number] searching %s found nothing. Screen had: %s" % (num, texts(nodes)[:30]))
-check("32 search finds the notification by its number", "Test notification 1")
+check("26 search finds the notification by its number", "Test notification 1")
 
 type_field(0, "Ahmed", step="search by name")
 time.sleep(2)
 nodes, hits = wait_for("Ahmed Mohamed Ali", True, 20)
 if not hits:
     fail("[search name] searching the person name found nothing. Screen had: %s" % texts(nodes)[:30])
-check("33 search finds the person by name", "Ahmed Mohamed Ali")
+check("27 search finds the person by name", "Ahmed Mohamed Ali")
 
 # ------------------------------------------------------------------ 6. backup and restore
 go_home()
 tap_scroll("نسخ احتياطي", step="backup")
-check("32 the backup screen opened", "إنشاء نسخة احتياطية")
+check("28 the backup screen opened", "إنشاء نسخة احتياطية")
 nodes = dump()
 fields = [n for n in nodes if "EditText" in (n["cls"] or "")]
 if len(fields) < 2:
@@ -522,7 +515,7 @@ tap_text("إنشاء النسخة", step="create backup")
 nodes, hits = wait_for("تم إنشاء النسخة", False, 90)
 if not hits:
     fail("[backup] the backup was not created. Screen had: %s" % texts(nodes)[:30])
-check("33 backup created", "تم إنشاء النسخة")
+check("29 backup created", "تم إنشاء النسخة")
 nodes = dump()
 hit = find_nodes("استعادة", nodes)
 if not hit:
@@ -543,10 +536,10 @@ else:
             tap_xy(hit[-1]["x"], hit[-1]["y"])
             break
 time.sleep(6)
-check("32 restore ran")
+check("30 restore ran")
 go_home()
 tap_scroll("عرض الكل", step="registry after restore")
-check("33 the notification survived the restore", "Test notification 1")
+check("31 the notification survived the restore", "Test notification 1")
 tap_text("Test notification 1", step="open after restore")
 time.sleep(2)
 count, nodes = attachment_count()

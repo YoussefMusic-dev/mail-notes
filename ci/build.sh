@@ -24,7 +24,7 @@ EOF
 APK=app/build/outputs/apk/release/app-release.apk
 AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
 "$AAPT2" dump permissions "$APK"
-GOT=$("$AAPT2" dump permissions "$APK" | sed -n "s/^uses-permission: name='\([^']*\)'$/\1/p" | sort)
+GOT=$("$AAPT2" dump permissions "$APK" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" | sort)
 
 for need in android.permission.CAMERA android.permission.POST_NOTIFICATIONS \
             android.permission.USE_BIOMETRIC android.permission.WRITE_EXTERNAL_STORAGE; do
@@ -38,7 +38,9 @@ android.permission.WAKE_LOCK
 android.permission.RECEIVE_BOOT_COMPLETED
 android.permission.ACCESS_NETWORK_STATE
 android.permission.FOREGROUND_SERVICE
-android.permission.FOREGROUND_SERVICE_DATA_SYNC"
+android.permission.FOREGROUND_SERVICE_DATA_SYNC
+android.permission.USE_FINGERPRINT
+com.registry.mail.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
 for p in $GOT; do
   echo "$ALLOW" | grep -qx "$p" || { echo "unexpected permission $p - build rejected"; exit 1; }
 done
